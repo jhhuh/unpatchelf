@@ -42,7 +42,9 @@ export def build-deb [
     let deb_architecture = deb-arch $arch
     let multiarch = multiarch-tuple $arch
 
-    let staging = (^mktemp -d | str trim)
+    let staging_id = (random chars --length 12)
+    let staging = $"/tmp/unpatchelf-($staging_id)"
+    mkdir $staging
     let data_dir = $"($staging)/data"
     let control_dir = $"($staging)/control"
 
@@ -60,14 +62,14 @@ export def build-deb [
         let bin_dir = $"($src)/bin"
         if ($bin_dir | path exists) {
             mkdir $"($data_dir)/usr/bin"
-            glob $"($bin_dir)/*" | each { |f| ^cp -a $f $"($data_dir)/usr/bin/" }
+            glob $"($bin_dir)/*" | each { |f| ^cp -a $f $"($data_dir)/usr/bin/"; null } | ignore
         }
 
         # sbin/ -> usr/sbin/
         let sbin_dir = $"($src)/sbin"
         if ($sbin_dir | path exists) {
             mkdir $"($data_dir)/usr/sbin"
-            glob $"($sbin_dir)/*" | each { |f| ^cp -a $f $"($data_dir)/usr/sbin/" }
+            glob $"($sbin_dir)/*" | each { |f| ^cp -a $f $"($data_dir)/usr/sbin/"; null } | ignore
         }
 
         # lib/*.so* -> usr/lib/<multiarch>/
@@ -76,7 +78,7 @@ export def build-deb [
             let so_files = glob $"($lib_dir)/*.so*"
             if ($so_files | is-not-empty) {
                 mkdir $"($data_dir)/usr/lib/($multiarch)"
-                $so_files | each { |f| ^cp -a $f $"($data_dir)/usr/lib/($multiarch)/" }
+                $so_files | each { |f| ^cp -a $f $"($data_dir)/usr/lib/($multiarch)/"; null } | ignore
             }
         }
 
@@ -104,17 +106,21 @@ export def build-deb [
         }
     }
 
+    # Make copied files writable (Nix store files are read-only)
+    ^chmod -R u+w $data_dir
+
     # Patch ELF binaries
     let interp = $resolved.resolution.interpreter
     let rpath = ($resolved.resolution.rpath | str join ":")
 
-    let elf_bins = (glob $"($data_dir)/usr/bin/*" | default [])
-        | append (glob $"($data_dir)/usr/sbin/*" | default [])
+    let bin_files = (glob $"($data_dir)/usr/bin/*" | default [])
+    let sbin_files = (glob $"($data_dir)/usr/sbin/*" | default [])
+    let elf_bins = ($bin_files | append $sbin_files)
 
     for bin in $elf_bins {
         # Only patch ELF files
-        let magic = open $bin | bytes at 0..4
-        if $magic == (0x[7f454c46]) {
+        let magic = (open $bin --raw | bytes at 0..3)
+        if $magic == (0x[7f 45 4c 46]) {
             ^patchelf --set-interpreter $interp $bin
             ^patchelf --set-rpath $rpath $bin
         }
@@ -128,11 +134,17 @@ export def build-deb [
     let out = if ($output | is-not-empty) { $output } else { $"($pkg_name)_($pkg_version)_($deb_architecture).deb" }
 
     "2.0\n" | save --force $"($staging)/debian-binary"
-    ^tar czf $"($staging)/control.tar.gz" -C $control_dir .
-    ^tar czf $"($staging)/data.tar.gz" -C $data_dir .
-    ^ar rc $out $"($staging)/debian-binary" $"($staging)/control.tar.gz" $"($staging)/data.tar.gz"
+    # Build tar archives and .deb via a single shell command
+    # This avoids Nushell variable scoping issues with external commands
+    let assemble_script = $"
+tar czf '($staging)/control.tar.gz' -C '($control_dir)' . &&
+tar czf '($staging)/data.tar.gz' -C '($data_dir)' . &&
+ar rc '($out)' '($staging)/debian-binary' '($staging)/control.tar.gz' '($staging)/data.tar.gz'
+"
+    ^bash -c $assemble_script
 
-    # Clean up
+    # Clean up (chmod first since Nix store files are read-only)
+    ^chmod -R u+w $staging
     rm -rf $staging
 
     $out
