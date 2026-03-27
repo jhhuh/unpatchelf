@@ -13,7 +13,7 @@ Build a working Nix → `.deb` converter to iteratively discover what the retarg
 ## Language & Runtime
 
 - **Nushell** scripts — structured data handling, reliable scripting, single binary runtime
-- External tools: `patchelf`, `readelf` (from `binutils`)
+- External tools: `patchelf`, `readelf` (from `binutils`). Note: `readelf` text output format is not a stable interface across binutils versions. We pin binutils via the Nix flake to avoid surprises. If this becomes fragile, a future option is switching to `llvm-readelf` or parsing ELF directly.
 - Packaged as a **Nix flake**
 
 ## Two Modes
@@ -23,6 +23,8 @@ Build a working Nix → `.deb` converter to iteratively discover what the retarg
 - Input: one ELF file
 - No Nix context — reads the binary's headers directly
 - Use case: quick inspection, debugging, non-Nix ELF files
+- Can feed into `resolve` and `build` — produces a manifest without `closure` or `package` fields
+- User must supply `--name` and `--version` for `.deb` generation, or use analyze-only for inspection
 
 ### Mode 2: Derivation
 
@@ -30,6 +32,7 @@ Build a working Nix → `.deb` converter to iteratively discover what the retarg
 - Uses `nix-store -qR` for the full runtime closure
 - Maps Nix deps → target platform deps at the package level
 - Produces a `.deb` (or other target format)
+- Package name/version: parse store path basename using Nix convention (`<hash>-<name>-<version>`), split on last hyphen-followed-by-digit boundary. Allow `--name`/`--version` overrides.
 
 Mode 1 is a building block that Mode 2 uses internally.
 
@@ -43,7 +46,7 @@ Produces a distro-independent manifest.
 1. Check ELF magic bytes (`\x7fELF`)
 2. Run `readelf -d` → extract `DT_NEEDED`, `DT_RPATH`/`DT_RUNPATH`
 3. Run `readelf -l` → extract `PT_INTERP`
-4. Parse `DT_VERNEED` → minimum glibc version required
+4. Parse `DT_VERNEED` → extract all `GLIBC_*` version tags, take the maximum as `glibc_version_needed`. Non-glibc version tags (e.g., `GCC_3.0`, `CXXABI_1.3`) are recorded separately in `other_version_reqs` for future ABI compatibility checks.
 
 **Mode 2 (derivation):**
 1. Run `nix-store -qR <store-path>` → full runtime closure
@@ -62,12 +65,12 @@ Adds target-specific resolution to the manifest.
 
 **Steps:**
 1. Download/cache `Contents-<arch>.gz` for the target release from Debian mirror
-2. Parse into lookup table: `.so` filename (basename) → package name
+2. Parse into lookup table: file path → package name. For soname lookup, search for paths matching `*/lib*/<soname>` (e.g., `usr/lib/x86_64-linux-gnu/libc.so.6`), matching by basename. Note: symlinks may or may not appear in Contents — if a soname isn't found, also search for the full versioned name (e.g., `libc-2.36.so`)
 3. For each soname in `needed`, find the providing Debian package
-4. Look up target release's glibc version (from `libc6` package version)
+4. Look up target release's glibc version (from `libc6` package version in `Packages.gz` index)
 5. **Hard fail** if binary's `glibc_version_needed` > target's glibc version
 6. **Fail** if non-ELF Nix store references exist (list offending files)
-7. When multiple packages provide same soname, pick from standard library path for architecture
+7. When multiple packages provide same soname, prefer the package whose path is under the standard multiarch directory for the target architecture (e.g., `usr/lib/x86_64-linux-gnu/`)
 
 **Output:** resolved manifest with `resolution` section added
 
@@ -78,9 +81,15 @@ Produces the target package.
 **Input:** resolved manifest
 
 **Steps:**
-1. Copy files from Nix store path to staging directory
+1. Copy files from Nix store path to staging directory with FHS layout:
+   - `bin/` → `usr/bin/`
+   - `sbin/` → `usr/sbin/`
+   - `lib/` → `usr/lib/<multiarch-tuple>/`
+   - `share/` → `usr/share/`
+   - `etc/` → `etc/`
+   - `include/` → `usr/include/` (for library packages)
 2. Run `patchelf --set-interpreter` with FHS interpreter path
-3. Run `patchelf --set-rpath` with FHS library path
+3. Run `patchelf --set-rpath` with FHS library paths (colon-separated, e.g., `/usr/lib/x86_64-linux-gnu:/usr/lib`)
 4. Generate `control` file (`Package`, `Version`, `Architecture`, `Depends`)
 5. Assemble `.deb`: `ar` archive containing `debian-binary` + `control.tar.gz` + `data.tar.gz`
 
@@ -96,7 +105,27 @@ Runs all three phases in sequence.
 
 The manifest is the prototype of the retargetable archive format. It separates build facts from target-specific resolution.
 
-### After `analyze` (distro-independent):
+### Mode 1 manifest (single binary, no Nix context):
+
+```json
+{
+  "arch": "x86_64",
+  "binaries": [
+    {
+      "path": "rg",
+      "interpreter": "/nix/store/yyy-glibc-2.35/lib/ld-linux-x86-64.so.2",
+      "needed": ["libgcc_s.so.1", "libm.so.6", "libc.so.6"],
+      "rpath": ["/nix/store/yyy-glibc-2.35/lib", "/nix/store/zzz-gcc/lib"],
+      "glibc_version_needed": "2.35",
+      "other_version_reqs": ["GCC_3.0"]
+    }
+  ]
+}
+```
+
+No `package`, `closure`, or `nix_store_refs` fields. Can still feed into `resolve`/`build` if `--name` and `--version` are supplied.
+
+### Mode 2 manifest (derivation, distro-independent):
 
 ```json
 {
@@ -112,7 +141,8 @@ The manifest is the prototype of the retargetable archive format. It separates b
       "interpreter": "/nix/store/yyy-glibc-2.38/lib/ld-linux-x86-64.so.2",
       "needed": ["libgcc_s.so.1", "libm.so.6", "libc.so.6"],
       "rpath": ["/nix/store/yyy-glibc-2.38/lib", "/nix/store/zzz-gcc/lib"],
-      "glibc_version_needed": "2.38"
+      "glibc_version_needed": "2.35",
+      "other_version_reqs": ["GCC_3.0", "CXXABI_1.3"]
     }
   ],
   "closure": [
@@ -139,7 +169,7 @@ The manifest is the prototype of the retargetable archive format. It separates b
     "target": "bookworm",
     "target_glibc_version": "2.36",
     "interpreter": "/lib64/ld-linux-x86-64.so.2",
-    "rpath": "/usr/lib/x86_64-linux-gnu",
+    "rpath": ["/usr/lib/x86_64-linux-gnu", "/usr/lib"],
     "depends": [
       "libc6 (>= 2.36)",
       "libgcc-s1"
