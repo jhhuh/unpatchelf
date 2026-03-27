@@ -41,12 +41,14 @@ export def parse-elf-dynamic []: string -> record {
     let rpath = if ($rpath_lines | is-empty) {
         []
     } else {
-        $rpath_lines
-        | first
-        | parse --regex '\[(?P<paths>[^\]]+)\]'
-        | get paths
-        | first
-        | split row ":"
+        let matched = $rpath_lines
+            | first
+            | parse --regex '\[(?P<paths>[^\]]+)\]'
+        if ($matched | is-empty) {
+            []
+        } else {
+            $matched | get paths | first | split row ":"
+        }
     }
 
     let soname_lines = $input
