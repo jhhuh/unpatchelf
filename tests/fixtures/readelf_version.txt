@@ -1,0 +1,139 @@
+
+Version symbols section '.gnu.version' contains 414 entries:
+ Addr: 0x0000000000004a22  Offset: 0x00004a22  Link: 6 (.dynsym)
+  000:   0 (*local*)       2 (GLIBC_2.2.5)   3 (GLIBC_2.3)     2 (GLIBC_2.2.5)
+  004:   2 (GLIBC_2.2.5)   2 (GLIBC_2.2.5)   1 (*global*)      4 (GLIBC_2.38) 
+  008:   2 (GLIBC_2.2.5)   5 (GLIBC_2.34)    1 (*global*)      2 (GLIBC_2.2.5)
+  00c:   6 (GLIBC_2.3.4)   2 (GLIBC_2.2.5)   7 (GLIBC_2.4)     8 (GLIBC_2.6)  
+  010:   1 (*global*)      2 (GLIBC_2.2.5)   9 (ACL_1.0)       2 (GLIBC_2.2.5)
+  014:   2 (GLIBC_2.2.5)   2 (GLIBC_2.2.5)   6 (GLIBC_2.3.4)   5 (GLIBC_2.34) 
+  018:   6 (GLIBC_2.3.4)   2 (GLIBC_2.2.5)   2 (GLIBC_2.2.5)   2 (GLIBC_2.2.5)
+  01c:   2 (GLIBC_2.2.5)   2 (GLIBC_2.2.5)   1 (*global*)      2 (GLIBC_2.2.5)
+  020:   2 (GLIBC_2.2.5)   2 (GLIBC_2.2.5)   9 (ACL_1.0)       2 (GLIBC_2.2.5)
+  024:   2 (GLIBC_2.2.5)   1 (*global*)      2 (GLIBC_2.2.5)   2 (GLIBC_2.2.5)
+  028:   2 (GLIBC_2.2.5)   1 (*global*)      2 (GLIBC_2.2.5)   2 (GLIBC_2.2.5)
+  02c:   2 (GLIBC_2.2.5)   a (GLIBC_2.17)    2 (GLIBC_2.2.5)   7 (GLIBC_2.4)  
+  030:   4 (GLIBC_2.38)    2 (GLIBC_2.2.5)   3 (GLIBC_2.3)     7 (GLIBC_2.4)  
+  034:   2 (GLIBC_2.2.5)   b (GLIBC_2.3.2)   2 (GLIBC_2.2.5)   c (GLIBC_2.5)  
+  038:   2 (GLIBC_2.2.5)   2 (GLIBC_2.2.5)   2 (GLIBC_2.2.5)   2 (GLIBC_2.2.5)
+  03c:   1 (*global*)      2 (GLIBC_2.2.5)   2 (GLIBC_2.2.5)   2 (GLIBC_2.2.5)
+  040:   2 (GLIBC_2.2.5)   2 (GLIBC_2.2.5)   3 (GLIBC_2.3)     7 (GLIBC_2.4)  
+  044:   2 (GLIBC_2.2.5)   2 (GLIBC_2.2.5)   a (GLIBC_2.17)    2 (GLIBC_2.2.5)
+  048:   2 (GLIBC_2.2.5)   2 (GLIBC_2.2.5)   2 (GLIBC_2.2.5)   2 (GLIBC_2.2.5)
+  04c:   1 (*global*)      2 (GLIBC_2.2.5)   2 (GLIBC_2.2.5)   d (GLIBC_2.16) 
+  050:   b (GLIBC_2.3.2)   2 (GLIBC_2.2.5)   e (GLIBC_2.32)    2 (GLIBC_2.2.5)
+  054:   3 (GLIBC_2.3)     2 (GLIBC_2.2.5)   4 (GLIBC_2.38)    2 (GLIBC_2.2.5)
+  058:   2 (GLIBC_2.2.5)   2 (GLIBC_2.2.5)   3 (GLIBC_2.3)     8 (GLIBC_2.6)  
+  05c:   1 (*global*)      2 (GLIBC_2.2.5)   2 (GLIBC_2.2.5)   2 (GLIBC_2.2.5)
+  060:   2 (GLIBC_2.2.5)   2 (GLIBC_2.2.5)   2 (GLIBC_2.2.5)   3 (GLIBC_2.3)  
+  064:   2 (GLIBC_2.2.5)   2 (GLIBC_2.2.5)   2 (GLIBC_2.2.5)   2 (GLIBC_2.2.5)
+  068:   2 (GLIBC_2.2.5)   7 (GLIBC_2.4)     9 (ACL_1.0)       1 (*global*)   
+  06c:   7 (GLIBC_2.4)     2 (GLIBC_2.2.5)   f (GLIBC_2.14)    7 (GLIBC_2.4)  
+  070:   2 (GLIBC_2.2.5)   2 (GLIBC_2.2.5)   1 (*global*)     10 (GLIBC_2.42) 
+  074:   5 (GLIBC_2.34)    2 (GLIBC_2.2.5)   2 (GLIBC_2.2.5)   2 (GLIBC_2.2.5)
+  078:   2 (GLIBC_2.2.5)   2 (GLIBC_2.2.5)   2 (GLIBC_2.2.5)   2 (GLIBC_2.2.5)
+  07c:   1 (*global*)      3 (GLIBC_2.3)     2 (GLIBC_2.2.5)   2 (GLIBC_2.2.5)
+  080:   2 (GLIBC_2.2.5)   2 (GLIBC_2.2.5)   2 (GLIBC_2.2.5)   2 (GLIBC_2.2.5)
+  084:   2 (GLIBC_2.2.5)  11 (GLIBC_2.7)     2 (GLIBC_2.2.5)   2 (GLIBC_2.2.5)
+  088:   2 (GLIBC_2.2.5)   1 (*global*)      2 (GLIBC_2.2.5)   2 (GLIBC_2.2.5)
+  08c:   2 (GLIBC_2.2.5)   2 (GLIBC_2.2.5)   2 (GLIBC_2.2.5)   2 (GLIBC_2.2.5)
+  090:   2 (GLIBC_2.2.5)   2 (GLIBC_2.2.5)   2 (GLIBC_2.2.5)   9 (ACL_1.0)    
+  094:   2 (GLIBC_2.2.5)   2 (GLIBC_2.2.5)   2 (GLIBC_2.2.5)  12 (GLIBC_2.27) 
+  098:   2 (GLIBC_2.2.5)   2 (GLIBC_2.2.5)   2 (GLIBC_2.2.5)   2 (GLIBC_2.2.5)
+  09c:   1 (*global*)      2 (GLIBC_2.2.5)   2 (GLIBC_2.2.5)   d (GLIBC_2.16) 
+  0a0:   2 (GLIBC_2.2.5)  11 (GLIBC_2.7)     2 (GLIBC_2.2.5)   2 (GLIBC_2.2.5)
+  0a4:   2 (GLIBC_2.2.5)   2 (GLIBC_2.2.5)   2 (GLIBC_2.2.5)   2 (GLIBC_2.2.5)
+  0a8:   2 (GLIBC_2.2.5)   2 (GLIBC_2.2.5)  13 (GLIBC_2.33)    2 (GLIBC_2.2.5)
+  0ac:   b (GLIBC_2.3.2)  14 (GLIBC_2.10)    2 (GLIBC_2.2.5)   2 (GLIBC_2.2.5)
+  0b0:   2 (GLIBC_2.2.5)  15 (GLIBC_2.8)     2 (GLIBC_2.2.5)   2 (GLIBC_2.2.5)
+  0b4:   2 (GLIBC_2.2.5)   9 (ACL_1.0)       2 (GLIBC_2.2.5)   2 (GLIBC_2.2.5)
+  0b8:   1 (*global*)      9 (ACL_1.0)       7 (GLIBC_2.4)     2 (GLIBC_2.2.5)
+  0bc:   7 (GLIBC_2.4)     2 (GLIBC_2.2.5)   2 (GLIBC_2.2.5)   2 (GLIBC_2.2.5)
+  0c0:   2 (GLIBC_2.2.5)   5 (GLIBC_2.34)    2 (GLIBC_2.2.5)   6 (GLIBC_2.3.4)
+  0c4:   6 (GLIBC_2.3.4)   2 (GLIBC_2.2.5)  13 (GLIBC_2.33)    2 (GLIBC_2.2.5)
+  0c8:   2 (GLIBC_2.2.5)   7 (GLIBC_2.4)     2 (GLIBC_2.2.5)   2 (GLIBC_2.2.5)
+  0cc:   1 (*global*)      2 (GLIBC_2.2.5)  13 (GLIBC_2.33)   13 (GLIBC_2.33) 
+  0d0:   2 (GLIBC_2.2.5)   3 (GLIBC_2.3)     f (GLIBC_2.14)    2 (GLIBC_2.2.5)
+  0d4:   2 (GLIBC_2.2.5)   4 (GLIBC_2.38)    2 (GLIBC_2.2.5)   2 (GLIBC_2.2.5)
+  0d8:   2 (GLIBC_2.2.5)   2 (GLIBC_2.2.5)   7 (GLIBC_2.4)     4 (GLIBC_2.38) 
+  0dc:   2 (GLIBC_2.2.5)   6 (GLIBC_2.3.4)   2 (GLIBC_2.2.5)   2 (GLIBC_2.2.5)
+  0e0:   1 (*global*)      2 (GLIBC_2.2.5)   2 (GLIBC_2.2.5)   1 (*global*)   
+  0e4:  15 (GLIBC_2.8)     b (GLIBC_2.3.2)   2 (GLIBC_2.2.5)  10 (GLIBC_2.42) 
+  0e8:   3 (GLIBC_2.3)     1 (*global*)      1 (*global*)      2 (GLIBC_2.2.5)
+  0ec:   1 (*global*)      2 (GLIBC_2.2.5)   2 (GLIBC_2.2.5)   2 (GLIBC_2.2.5)
+  0f0:  10 (GLIBC_2.42)    2 (GLIBC_2.2.5)   2 (GLIBC_2.2.5)   2 (GLIBC_2.2.5)
+  0f4:   2 (GLIBC_2.2.5)   1 (*global*)      7 (GLIBC_2.4)     7 (GLIBC_2.4)  
+  0f8:   2 (GLIBC_2.2.5)   2 (GLIBC_2.2.5)   2 (GLIBC_2.2.5)  15 (GLIBC_2.8)  
+  0fc:   2 (GLIBC_2.2.5)  16 (ATTR_1.3)      a (GLIBC_2.17)   11 (GLIBC_2.7)  
+  100:   2 (GLIBC_2.2.5)   1 (*global*)      a (GLIBC_2.17)    2 (GLIBC_2.2.5)
+  104:   6 (GLIBC_2.3.4)   1 (*global*)     10 (GLIBC_2.42)    2 (GLIBC_2.2.5)
+  108:   2 (GLIBC_2.2.5)   2 (GLIBC_2.2.5)  17 (GLIBC_2.28)    2 (GLIBC_2.2.5)
+  10c:   2 (GLIBC_2.2.5)   2 (GLIBC_2.2.5)  18 (ATTR_1.1)      2 (GLIBC_2.2.5)
+  110:   1 (*global*)     19 (GLIBC_2.15)    2 (GLIBC_2.2.5)   3 (GLIBC_2.3)  
+  114:   2 (GLIBC_2.2.5)  11 (GLIBC_2.7)     2 (GLIBC_2.2.5)   2 (GLIBC_2.2.5)
+  118:   9 (ACL_1.0)       e (GLIBC_2.32)    2 (GLIBC_2.2.5)   2 (GLIBC_2.2.5)
+  11c:   2 (GLIBC_2.2.5)   2 (GLIBC_2.2.5)   6 (GLIBC_2.3.4)   2 (GLIBC_2.2.5)
+  120:   7 (GLIBC_2.4)     2 (GLIBC_2.2.5)   2 (GLIBC_2.2.5)   6 (GLIBC_2.3.4)
+  124:  17 (GLIBC_2.28)    2 (GLIBC_2.2.5)   2 (GLIBC_2.2.5)   2 (GLIBC_2.2.5)
+  128:   2 (GLIBC_2.2.5)   2 (GLIBC_2.2.5)   2 (GLIBC_2.2.5)  11 (GLIBC_2.7)  
+  12c:   5 (GLIBC_2.34)    1 (*global*)      2 (GLIBC_2.2.5)   2 (GLIBC_2.2.5)
+  130:   1 (*global*)      2 (GLIBC_2.2.5)  18 (ATTR_1.1)      2 (GLIBC_2.2.5)
+  134:   2 (GLIBC_2.2.5)   2 (GLIBC_2.2.5)   2 (GLIBC_2.2.5)  18 (ATTR_1.1)   
+  138:   2 (GLIBC_2.2.5)   2 (GLIBC_2.2.5)   2 (GLIBC_2.2.5)   2 (GLIBC_2.2.5)
+  13c:   2 (GLIBC_2.2.5)   2 (GLIBC_2.2.5)  1a (GLIBC_2.25)    1 (*global*)   
+  140:   b (GLIBC_2.3.2)   2 (GLIBC_2.2.5)   2 (GLIBC_2.2.5)   2 (GLIBC_2.2.5)
+  144:   2 (GLIBC_2.2.5)   1 (*global*)      2 (GLIBC_2.2.5)  11 (GLIBC_2.7)  
+  148:   2 (GLIBC_2.2.5)   2 (GLIBC_2.2.5)   2 (GLIBC_2.2.5)   2 (GLIBC_2.2.5)
+  14c:  19 (GLIBC_2.15)    2 (GLIBC_2.2.5)   7 (GLIBC_2.4)     2 (GLIBC_2.2.5)
+  150:   8 (GLIBC_2.6)     2 (GLIBC_2.2.5)   1 (*global*)      2 (GLIBC_2.2.5)
+  154:   2 (GLIBC_2.2.5)   2 (GLIBC_2.2.5)   2 (GLIBC_2.2.5)   7 (GLIBC_2.4)  
+  158:   3 (GLIBC_2.3)     7 (GLIBC_2.4)     2 (GLIBC_2.2.5)   2 (GLIBC_2.2.5)
+  15c:   2 (GLIBC_2.2.5)   2 (GLIBC_2.2.5)  1b (GLIBC_2.9)     6 (GLIBC_2.3.4)
+  160:   2 (GLIBC_2.2.5)   2 (GLIBC_2.2.5)   2 (GLIBC_2.2.5)   2 (GLIBC_2.2.5)
+  164:   2 (GLIBC_2.2.5)   2 (GLIBC_2.2.5)   2 (GLIBC_2.2.5)   6 (GLIBC_2.3.4)
+  168:   2 (GLIBC_2.2.5)   1 (*global*)      1 (*global*)      2 (GLIBC_2.2.5)
+  16c:   1 (*global*)      1 (*global*)      1 (*global*)     1a (GLIBC_2.25) 
+  170:   d (GLIBC_2.16)    2 (GLIBC_2.2.5)   2 (GLIBC_2.2.5)   2 (GLIBC_2.2.5)
+  174:   6 (GLIBC_2.3.4)   2 (GLIBC_2.2.5)   2 (GLIBC_2.2.5)   2 (GLIBC_2.2.5)
+  178:   5 (GLIBC_2.34)    3 (GLIBC_2.3)     2 (GLIBC_2.2.5)   2 (GLIBC_2.2.5)
+  17c:   2 (GLIBC_2.2.5)   7 (GLIBC_2.4)     2 (GLIBC_2.2.5)   2 (GLIBC_2.2.5)
+  180:   7 (GLIBC_2.4)     2 (GLIBC_2.2.5)  13 (GLIBC_2.33)    2 (GLIBC_2.2.5)
+  184:   2 (GLIBC_2.2.5)   2 (GLIBC_2.2.5)   1 (*global*)      2 (GLIBC_2.2.5)
+  188:  13 (GLIBC_2.33)    2 (GLIBC_2.2.5)   2 (GLIBC_2.2.5)   3 (GLIBC_2.3)  
+  18c:   3 (GLIBC_2.3)     9 (ACL_1.0)       2 (GLIBC_2.2.5)   2 (GLIBC_2.2.5)
+  190:   1 (*global*)      2 (GLIBC_2.2.5)   6 (GLIBC_2.3.4)   1 (*global*)   
+  194:   2 (GLIBC_2.2.5)   1 (*global*)      2 (GLIBC_2.2.5)   2 (GLIBC_2.2.5)
+  198:   1 (*global*)      2 (GLIBC_2.2.5)   1 (*global*)      1 (*global*)   
+  19c:   2 (GLIBC_2.2.5)   1 (*global*)   
+
+Version needs section '.gnu.version_r' contains 3 entries:
+ Addr: 0x0000000000004d60  Offset: 0x00004d60  Link: 7 (.dynstr)
+  000000: Version: 1  File: libattr.so.1  Cnt: 2
+  0x0010:   Name: ATTR_1.1  Flags: none  Version: 24
+  0x0020:   Name: ATTR_1.3  Flags: none  Version: 22
+  0x0030: Version: 1  File: libacl.so.1  Cnt: 1
+  0x0040:   Name: ACL_1.0  Flags: none  Version: 9
+  0x0050: Version: 1  File: libc.so.6  Cnt: 23
+  0x0060:   Name: GLIBC_2.9  Flags: none  Version: 27
+  0x0070:   Name: GLIBC_2.25  Flags: none  Version: 26
+  0x0080:   Name: GLIBC_2.15  Flags: none  Version: 25
+  0x0090:   Name: GLIBC_2.28  Flags: none  Version: 23
+  0x00a0:   Name: GLIBC_2.8  Flags: none  Version: 21
+  0x00b0:   Name: GLIBC_2.10  Flags: none  Version: 20
+  0x00c0:   Name: GLIBC_2.33  Flags: none  Version: 19
+  0x00d0:   Name: GLIBC_2.27  Flags: none  Version: 18
+  0x00e0:   Name: GLIBC_2.7  Flags: none  Version: 17
+  0x00f0:   Name: GLIBC_2.42  Flags: none  Version: 16
+  0x0100:   Name: GLIBC_2.14  Flags: none  Version: 15
+  0x0110:   Name: GLIBC_2.32  Flags: none  Version: 14
+  0x0120:   Name: GLIBC_2.16  Flags: none  Version: 13
+  0x0130:   Name: GLIBC_2.5  Flags: none  Version: 12
+  0x0140:   Name: GLIBC_2.3.2  Flags: none  Version: 11
+  0x0150:   Name: GLIBC_2.17  Flags: none  Version: 10
+  0x0160:   Name: GLIBC_2.6  Flags: none  Version: 8
+  0x0170:   Name: GLIBC_2.4  Flags: none  Version: 7
+  0x0180:   Name: GLIBC_2.3.4  Flags: none  Version: 6
+  0x0190:   Name: GLIBC_2.34  Flags: none  Version: 5
+  0x01a0:   Name: GLIBC_2.38  Flags: none  Version: 4
+  0x01b0:   Name: GLIBC_2.3  Flags: none  Version: 3
+  0x01c0:   Name: GLIBC_2.2.5  Flags: none  Version: 2
