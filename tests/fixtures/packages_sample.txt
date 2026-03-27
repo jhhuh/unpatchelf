@@ -1,0 +1,11 @@
+Package: libc6
+Version: 2.36-9+deb12u9
+Architecture: amd64
+
+Package: libgcc-s1
+Version: 12.2.0-14
+Architecture: amd64
+
+Package: libssl3
+Version: 3.0.15-1~deb12u1
+Architecture: amd64
