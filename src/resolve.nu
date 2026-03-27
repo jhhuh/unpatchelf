@@ -29,13 +29,12 @@ export def resolve-manifest [
     let multiarch = (multiarch-tuple $arch)
     let interp = (interpreter-path $arch)
 
-    # Check nix store refs
+    # Check nix store refs (top-level manifest field from analyze-derivation)
     if not $ignore_nix_refs {
-        let has_nix_refs = ($manifest.binaries | any { |b|
-            ($b | get -o nix_store_refs | default [] | is-not-empty)
-        })
-        if $has_nix_refs {
-            error make {msg: "binary has nix store references — use --ignore-nix-refs to override"}
+        let nix_refs = ($manifest | get -o nix_store_refs | default [])
+        if ($nix_refs | is-not-empty) {
+            let files = ($nix_refs | each { |r| $r.file } | str join ", ")
+            error make {msg: $"Non-ELF files contain /nix/store/ references: ($files). Use --ignore-nix-refs to override."}
         }
     }
 
@@ -54,7 +53,7 @@ export def resolve-manifest [
     }
 
     # Collect all needed sonames and look up packages
-    let all_sonames = ($manifest.binaries | each { |b| $b | get -o needed_libs | default [] } | flatten | uniq)
+    let all_sonames = ($manifest.binaries | each { |b| $b | get -o needed | default [] } | flatten | uniq)
     let dep_packages = ($all_sonames | each { |s| lookup-soname $contents $s $multiarch } | uniq)
 
     # Build depends list — libc6 with version constraint first, then others
@@ -63,10 +62,16 @@ export def resolve-manifest [
     let other_deps = ($dep_packages | where { |p| $p != "libc6" })
     let depends = ([$libc6_dep] | append $other_deps)
 
-    # Build closure_mapping if closure info available
-    let closure_mapping = ($manifest.binaries | each { |b|
-        $b | get -o closure | default [] | each { |c| {nix: $c, deb: ""} }
-    } | flatten)
+    # Build closure_mapping from manifest.closure if available
+    let closure = ($manifest | get -o closure | default [])
+    let closure_mapping = ($closure | each { |c|
+        let dep_pkgs = ($c.provides | each { |soname|
+            try { lookup-soname $contents $soname $multiarch } catch { null }
+        } | where { |p| $p != null } | uniq)
+        if ($dep_pkgs | is-empty) { null } else {
+            {nix: $c.store_path, deb: ($dep_pkgs | first)}
+        }
+    } | where { |m| $m != null })
 
     let resolution = {
         target: $target,

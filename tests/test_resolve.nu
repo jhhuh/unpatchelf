@@ -14,9 +14,8 @@ def make-manifest [overrides: record = {}] {
         binaries: [
             {
                 path: "/usr/bin/myapp",
-                needed_libs: ["libc.so.6", "libgcc_s.so.1"],
+                needed: ["libc.so.6", "libgcc_s.so.1"],
                 glibc_version_needed: "2.35",
-                nix_store_refs: [],
             }
         ],
     } | merge $overrides
@@ -41,7 +40,7 @@ def test_basic_resolve [] {
 def test_glibc_version_fail [] {
     let fix = (load-fixtures)
     let manifest = (make-manifest {binaries: [
-        {path: "/usr/bin/myapp", needed_libs: ["libc.so.6"], glibc_version_needed: "2.99", nix_store_refs: []}
+        {path: "/usr/bin/myapp", needed: ["libc.so.6"], glibc_version_needed: "2.99"}
     ]})
     let failed = (try { resolve-manifest $manifest $fix.contents $fix.packages "bookworm"; false } catch { true })
     assert $failed "expected glibc version check to fail"
@@ -51,9 +50,7 @@ def test_glibc_version_fail [] {
 # Test: nix store refs should fail
 def test_nix_store_refs_fail [] {
     let fix = (load-fixtures)
-    let manifest = (make-manifest {binaries: [
-        {path: "/usr/bin/myapp", needed_libs: ["libc.so.6"], glibc_version_needed: "2.35", nix_store_refs: ["/nix/store/abc-glibc"]}
-    ]})
+    let manifest = (make-manifest {nix_store_refs: [{file: "bin/wrapper.sh", refs: ["/nix/store/abc-bash"]}]})
     let failed = (try { resolve-manifest $manifest $fix.contents $fix.packages "bookworm"; false } catch { true })
     assert $failed "expected nix store refs check to fail"
     print "PASS: test_nix_store_refs_fail"
@@ -62,9 +59,7 @@ def test_nix_store_refs_fail [] {
 # Test: nix store refs pass with --ignore-nix-refs
 def test_nix_store_refs_ignored [] {
     let fix = (load-fixtures)
-    let manifest = (make-manifest {binaries: [
-        {path: "/usr/bin/myapp", needed_libs: ["libc.so.6"], glibc_version_needed: "2.35", nix_store_refs: ["/nix/store/abc-glibc"]}
-    ]})
+    let manifest = (make-manifest {nix_store_refs: [{file: "bin/wrapper.sh", refs: ["/nix/store/abc-bash"]}]})
     let result = (resolve-manifest $manifest $fix.contents $fix.packages "bookworm" --ignore-nix-refs)
     assert equal $result.resolution.target "bookworm"
     print "PASS: test_nix_store_refs_ignored"
