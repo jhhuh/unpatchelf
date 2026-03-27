@@ -7,7 +7,7 @@ export def parse-store-path [store_path: string] {
     # The hash is always 32 chars followed by a hyphen
     let name_ver = ($basename | str substring 33..)
 
-    # Find the first hyphen followed by a digit
+    # Find the last hyphen followed by a digit
     let chars = ($name_ver | split chars)
     let len = ($chars | length)
     mut split_idx = -1
@@ -15,7 +15,6 @@ export def parse-store-path [store_path: string] {
     while $i < $len {
         if ($chars | get ($i - 1)) == "-" and ($chars | get $i) =~ '^\d$' {
             $split_idx = ($i - 1)
-            break
         }
         $i = $i + 1
     }

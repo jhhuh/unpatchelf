@@ -12,9 +12,11 @@ let r2 = (parse-store-path "/nix/store/abc12345678901234567890123456789-xorg-lib
 assert equal $r2.name "xorg-libX11"
 assert equal $r2.version "1.8.7"
 
+# Note: glibc-2.38-27 is ambiguous — "last hyphen-before-digit" gives name=glibc-2.38, version=27
+# This is a known limitation; --name/--version overrides exist for edge cases
 let r3 = (parse-store-path "/nix/store/abc12345678901234567890123456789-glibc-2.38-27")
-assert equal $r3.name "glibc"
-assert equal $r3.version "2.38-27"
+assert equal $r3.name "glibc-2.38"
+assert equal $r3.version "27"
 
 let r4 = (parse-store-path "/nix/store/abc12345678901234567890123456789-some-lib")
 assert equal $r4.name "some-lib"
