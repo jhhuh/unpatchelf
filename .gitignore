@@ -1,2 +1,10 @@
 result
+/result-debian
+/result-debian-system
+/dist/debian-system/
+/dist/debian/
+result-homebrew
+result-homebrew-zstd
+/dist/nix-gojq-homebrew.tar.gz
+/dist/nix-zstd-homebrew.tar.gz
 .direnv

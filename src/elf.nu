@@ -1,147 +1,69 @@
-# ELF parsing module — wraps readelf output into structured data
+use versions.nu max-version
 
-# Check if a file is an ELF binary by reading magic bytes
 export def is-elf [path: string]: nothing -> bool {
-    let magic = open $path --raw | bytes at 0..3
-    $magic == (0x[7f 45 4c 46])
+    (open --raw $path | bytes at 0..3) == 0x[7f 45 4c 46]
 }
 
-# Parse `readelf -h` output, extract machine field
 export def parse-elf-headers []: string -> record {
     let input = $in
-    let machine = $input
-        | lines
-        | where {|line| $line | str contains "Machine:"}
-        | first
-        | parse --regex '^\s*Machine:\s+(?P<machine>.+)$'
-        | get machine
-        | first
-        | str trim
-    { machine: $machine }
+    let machine = $input | parse -r '(?m)^\s*Machine:\s+(?<machine>[^\n]+)' | get machine | first | str trim
+    let type = $input | parse -r '(?m)^\s*Type:\s+(?<type>\w+)' | get type | first
+    if $input !~ 'Class:\s+ELF64' or $input !~ 'Data:.*little endian' or $type not-in [EXEC DYN] {
+        error make $"Unsupported ELF header for ($machine). Expected a little-endian ELF64 executable or shared object."
+    }
+    {machine: $machine, elf_type: $type}
 }
 
-# Parse `readelf -d` output, extract needed libs, rpath/runpath, soname
 export def parse-elf-dynamic []: string -> record {
-    let input = $in
-
-    let needed = $input
-        | lines
-        | where {|line| $line | str contains "(NEEDED)"}
+    let tags = $in | lines
+        | where {|line| $line =~ '\((NEEDED|RPATH|RUNPATH|SONAME)\)' }
         | each {|line|
-            $line
-            | parse --regex '\[(?P<lib>[^\]]+)\]'
-            | get lib
-            | first
+            $line | parse -r '\((?<tag>\w+)\).*?\[(?<value>.*)\]' | first
         }
-
-    let rpath_lines = $input
-        | lines
-        | where {|line| ($line | str contains "(RPATH)") or ($line | str contains "(RUNPATH)")}
-
-    let rpath = if ($rpath_lines | is-empty) {
-        []
-    } else {
-        let matched = $rpath_lines
-            | first
-            | parse --regex '\[(?P<paths>[^\]]+)\]'
-        if ($matched | is-empty) {
-            []
-        } else {
-            $matched | get paths | first | split row ":"
-        }
-    }
-
-    let soname_lines = $input
-        | lines
-        | where {|line| $line | str contains "(SONAME)"}
-
-    let soname = if ($soname_lines | is-empty) {
-        null
-    } else {
-        $soname_lines
-        | first
-        | parse --regex '\[(?P<name>[^\]]+)\]'
-        | get name
-        | first
-    }
-
-    { needed: $needed, rpath: $rpath, soname: $soname }
+    let needed = $tags | where tag == NEEDED | each { get value }
+    let rpath = $tags | where {|row| $row.tag in [RPATH RUNPATH] }
+        | each { get value | split row ':' } | flatten
+    let soname = $tags | where tag == SONAME | get -o 0.value
+    {needed: $needed, rpath: $rpath, soname: $soname}
 }
 
-# Parse `readelf -l` output, extract interpreter path
-export def parse-elf-interp []: string -> string {
-    $in
-    | lines
-    | where {|line| $line | str contains "Requesting program interpreter:"}
-    | first
-    | parse --regex 'Requesting program interpreter:\s*(?P<interp>[^\]]+)\]'
-    | get interp
-    | first
-    | str trim
-}
-
-# Parse `readelf -V` output, extract max GLIBC version needed and other version reqs
-export def parse-elf-verneed []: string -> record {
+export def parse-elf-interp [] {
     let input = $in
-
-    # Find the "Version needs section" block
-    let verneed_lines = $input
-        | lines
-        | skip while {|line| not ($line | str starts-with "Version needs section")}
-
-    # Parse File: entries and their Name: children
-    let file_blocks = $verneed_lines
-        | where {|line| ($line | str contains "File:") or ($line | str contains "Name:")}
-
-    mut current_file = ""
-    mut glibc_versions = []
-    mut other_reqs = []
-
-    for line in $file_blocks {
-        if ($line | str contains "File:") {
-            $current_file = ($line | parse --regex 'File:\s+(?P<file>\S+)' | get file | first)
-        } else if ($line | str contains "Name:") {
-            let name = $line | parse --regex 'Name:\s+(?P<name>\S+)' | get name | first
-            if ($name | str starts-with "GLIBC_") {
-                $glibc_versions = ($glibc_versions | append $name)
-            } else {
-                $other_reqs = ($other_reqs | append $name)
-            }
-        }
-    }
-
-    # Find max GLIBC version by comparing version strings
-    let glibc_version_needed = if ($glibc_versions | is-empty) {
-        null
-    } else {
-        # Strip GLIBC_ prefix, split into parts, sort, take max
-        $glibc_versions
-        | each {|v| $v | str replace "GLIBC_" ""}
-        | sort --natural
-        | last
-    }
-
-    { glibc_version_needed: $glibc_version_needed, other_version_reqs: $other_reqs }
+    if $input !~ '(?m)^\s*INTERP\s' and $input !~ 'Requesting program interpreter:' { return null }
+    $input | parse -r 'Requesting program interpreter:\s*(?<interp>[^\]]+)\]' | first | get interp
 }
 
-# Run all readelf commands on a file and return combined info
-export def analyze-elf [path: string]: nothing -> record {
-    if not (is-elf $path) {
-        error make { msg: $"($path) is not an ELF file" }
+export def parse-elf-verneed []: string -> record {
+    let names = $in | lines
+        | skip while {|line| not ($line | str starts-with "Version needs section") }
+        | take while {|line| not ($line | str starts-with "Version definition section") }
+        | where {|line| $line =~ 'Name:' }
+        | each { parse -r 'Name:\s+(?<name>\S+)' | first | get name }
+    let numeric = '^GLIBC_[0-9]+(\.[0-9]+)+$'
+    let required = $names | where {|name| $name =~ $numeric }
+        | each { str replace 'GLIBC_' '' } | max-version
+    {glibc_version_needed: $required, other_version_reqs: ($names | where {|name| $name !~ $numeric })}
+}
+
+# Read once, in a fixed locale. readelf can report corrupt tables on stderr
+# even when it returns a successful status.
+export def read-elf [path: string, ...flags: string] {
+    let result = with-env {LC_ALL: C} { ^readelf -W ...$flags -- $path | complete }
+    if $result.exit_code != 0 or ($result.stderr | is-not-empty) {
+        error make $"readelf failed on ($path) — ($result.stderr | str trim)"
     }
+    $result.stdout
+}
 
-    let headers = run-external "readelf" "-h" $path | complete | get stdout | parse-elf-headers
-    let dynamic = run-external "readelf" "-d" $path | complete | get stdout | parse-elf-dynamic
-    let interp = run-external "readelf" "-l" $path | complete | get stdout | parse-elf-interp
-    let verneed = run-external "readelf" "-V" $path | complete | get stdout | parse-elf-verneed
-
-    {
-        machine: $headers.machine
-        needed: $dynamic.needed
-        rpath: $dynamic.rpath
-        soname: $dynamic.soname
-        interp: $interp
-        glibc_version_needed: $verneed.glibc_version_needed
-        other_version_reqs: $verneed.other_version_reqs
+export def analyze-elf [path: string]: nothing -> record {
+    if not (is-elf $path) { error make $"($path) is not an ELF file" }
+    let output = read-elf $path "-h" "-d" "-l" "-V"
+    try {
+        $output | parse-elf-headers
+            | merge ($output | parse-elf-dynamic)
+            | merge ($output | parse-elf-verneed)
+            | insert interpreter ($output | parse-elf-interp)
+    } catch {|err|
+        error make {msg: $"Cannot parse ELF ($path)", inner: [$err]}
     }
 }

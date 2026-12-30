@@ -1,9 +1,11 @@
-FILE                                                    LOCATION
-usr/bin/ls                                              coreutils
-usr/lib/x86_64-linux-gnu/libc.so.6                      libc6
-usr/lib/x86_64-linux-gnu/libm.so.6                      libc6
-usr/lib/x86_64-linux-gnu/libpthread.so.0                libc6
-usr/lib/x86_64-linux-gnu/libgcc_s.so.1                  libgcc-s1
-usr/lib/x86_64-linux-gnu/libssl.so.3                    libssl3
-usr/lib/x86_64-linux-gnu/libstdc++.so.6                 libstdc++6
-lib64/ld-linux-x86-64.so.2                              libc6
+usr/bin/ls                                              utils/coreutils
+lib32/libc.so.6                                         libs/libc6-i386
+lib/x86_64-linux-gnu/libc.so.6                          libs/libc6
+lib/x86_64-linux-gnu/libm.so.6                          libs/libc6
+lib/x86_64-linux-gnu/libpthread.so.0                    libs/libc6
+usr/lib/libgcc_s.so.1                                   libs/other
+usr/lib/x86_64-linux-gnu/libgcc_s.so.1                  libs/zzz,libs/libgcc-s1
+usr/lib/x86_64-linux-gnu/libssl.so.3                    libs/libssl3
+usr/lib/x86_64-linux-gnu/libstdc++.so.6                 libs/libstdc++6
+lib/x86_64-linux-gnu/ld-linux-x86-64.so.2               libs/libc6
+usr/share/doc/a file with spaces                        text/example

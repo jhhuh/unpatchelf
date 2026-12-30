@@ -18,3 +18,7 @@ assert equal (deb-arch x86_64) "amd64"
 assert equal (deb-arch aarch64) "arm64"
 
 print "All arch tests passed!"
+
+use support.nu *
+expect-error { deb-arch riscv64 } "Unsupported architecture"
+expect-error { readelf-machine-to-arch "Intel 80386" } "Unsupported ELF machine"

@@ -1,0 +1,13 @@
+[Unit]
+Description=Verify this Debian generation and shut down
+After=ssh.service ssh.socket sshd-keygen.service systemd-sysusers.service systemd-tmpfiles-setup.service
+After=systemd-user-sessions.service
+SuccessAction=poweroff
+FailureAction=poweroff
+
+[Service]
+Type=oneshot
+TimeoutStartSec=90
+ExecStart=/bin/sh /lab/verify
+StandardOutput=journal+console
+StandardError=journal+console

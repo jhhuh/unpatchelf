@@ -1,73 +1,94 @@
-#!/usr/bin/env nu
-# End-to-end integration test: analyze → resolve → build
-
 use std assert
-use ../src/analyze.nu *
-use ../src/resolve.nu *
-use ../src/build.nu *
-use ../src/contents.nu *
+use support.nu *
 use ../src/arch.nu *
 
-print "=== Integration Test: hello package → .deb ==="
+with-workspace {|tmp|
+    let mirror = ["--target" bookworm "--mirror" $env.TEST_MIRROR]
+    let help = cli ["--help"]
+    for command in [analyze resolve build package] { assert ($help.stdout | str contains $command) }
+    assert ((cli [package $env.HELLO] --fails).stderr | str contains "--target")
+    let single = $env.HELLO | path join bin hello
+    assert ((cli [package $single ...$mirror] --fails).stderr | str contains "--name and --version")
+    let elsewhere = $tmp | path join elsewhere
+    mkdir $elsewhere
+    for input in [$single $env.HELLO] {
+        cd $tmp
+        let metadata = if $input == $single { ["--name" hello "--version" "1.0"] } else { [] }
+        let analysis = cli [analyze $input]
+        let m = $analysis.stdout | from json
+        assert equal $m.schema_version 1
+        assert equal $m.binaries.0.source $single
+        assert equal ("package" in $m) ($input == $env.HELLO)
+        $analysis.stdout | save -f analysis.json
+        let resolve = cli [resolve analysis.json ...$mirror "--refresh"]
+        assert ($resolve.stderr | str contains "Downloading")
+        let r = $resolve.stdout | from json
+        assert equal $r.resolution.depends ["libc6 (>= 2.34)"]
+        $resolve.stdout | save -f resolved.json
+        let overwrite = cli [build resolved.json ...$metadata -o resolved.json] --fails
+        assert ($overwrite.stderr | str contains "overwrite")
+        assert equal (open resolved.json) $r
+        cd $elsewhere
+        if $input == $single {
+            assert ((cli [build ../resolved.json] --fails).stderr | str contains "--name and --version")
+        }
+        let build = cli [build ../resolved.json ...$metadata -o staged.deb]
+        assert equal $build.stdout ""
+        assert equal ($build.stderr | str contains 'retains Nix references') ($input == $single)
+        cli [package $input ...$mirror ...$metadata -o direct.deb] | ignore
+        cli [build ../resolved.json ...$metadata -o repeated.deb] | ignore
+        ^cmp staged.deb direct.deb
+        ^cmp staged.deb repeated.deb
+        assert equal (^ar t staged.deb | lines) [debian-binary control.tar.gz data.tar.gz]
+        let control = ^ar p staged.deb control.tar.gz | ^tar -xzO ./control
+        assert ($control | str contains "Package: hello")
+        assert ($control | str contains "Depends: libc6 (>= 2.34)")
+        assert equal (^dpkg-deb -f staged.deb Architecture | str trim) (deb-arch $m.arch)
+        let listing = ^ar p staged.deb data.tar.gz | ^tar --numeric-owner -tzv
+        assert ($listing =~ '(?m)^-rwxr-xr-x 0/0\s+.*\./usr/bin/hello$')
+        assert equal ($listing | str contains './usr/share/info/hello.info') ($input == $env.HELLO)
+        ^dpkg-deb -x staged.deb extracted
+        let file = "extracted/usr/bin/hello"
+        assert equal (^patchelf --print-interpreter $file | str trim) (interpreter-path $m.arch)
+        assert equal (^patchelf --print-rpath $file | str trim) ($r.resolution.rpath | str join ':')
+        let catalog = 'extracted/usr/share/locale/fr/LC_MESSAGES/hello.mo'
+        let source_path = $"($env.HELLO)/share/locale"
+        let data = open --raw $file
+        assert equal ($catalog | path exists) ($input == $env.HELLO)
+        assert equal (($data | bytes index-of ($source_path | into binary)) >= 0) ($input == $single)
+        if $input == $env.HELLO {
+            assert (($data | bytes index-of ("/usr/share/locale" | into binary | bytes add --end 0x[00])) >= 0)
+            assert equal ($data | bytes index-of ("/nix/store/" | into binary)) (-1)
+        }
+    }
+    assert ((open --raw $single | bytes index-of ($"($env.HELLO)/share/locale" | into binary)) >= 0)
 
-# Step 1: Build hello from nixpkgs
-print "Building nixpkgs#hello..."
-let hello_path = (^nix build "nixpkgs#hello" --no-link --print-out-paths | str trim)
-print $"  hello at: ($hello_path)"
-
-# Step 2: Analyze
-print "Phase 1: Analyzing..."
-let manifest = (analyze-derivation $hello_path)
-assert equal $manifest.package.name "hello"
-assert ($manifest.binaries | is-not-empty)
-assert ($manifest.closure | is-not-empty)
-print $"  name=($manifest.package.name), binaries=($manifest.binaries | length), closure=($manifest.closure | length)"
-
-# Step 3: Resolve against test fixtures
-print "Phase 2: Resolving (with test fixtures)..."
-let contents = (open tests/fixtures/contents_sample.txt | parse-contents)
-let packages = (open tests/fixtures/packages_sample.txt | parse-packages)
-let resolved = (resolve-manifest $manifest $contents $packages "bookworm" --ignore-nix-refs)
-assert equal $resolved.resolution.target "bookworm"
-assert ($resolved.resolution.depends | is-not-empty)
-print $"  depends: ($resolved.resolution.depends)"
-
-# Step 4: Build .deb
-print "Phase 3: Building .deb..."
-# Use fixed path to avoid mktemp issues
-let deb_path = "/tmp/unpatchelf-integration-test.deb"
-let result = (build-deb $resolved --output $deb_path)
-assert ($deb_path | path exists) "deb file should exist"
-
-# Verify .deb structure using ar
-let ar_output = (^ar t $deb_path | str trim)
-assert ($ar_output | str contains "debian-binary")
-assert ($ar_output | str contains "control.tar.gz")
-assert ($ar_output | str contains "data.tar.gz")
-print "  .deb structure OK"
-
-# Extract and verify contents using bash to avoid Nushell tar issues
-let check_dir = "/tmp/unpatchelf-integration-check"
-^bash -c $"rm -rf '($check_dir)' && mkdir -p '($check_dir)' && cd '($check_dir)' && ar x '($deb_path)' && tar xzf control.tar.gz && tar xzf data.tar.gz"
-
-# Verify control file
-let control = (open $"($check_dir)/control")
-assert ($control | str contains "Package: hello") "control should have package name"
-assert ($control | str contains "Depends:") "control should have depends"
-print $"  control file OK"
-
-# Verify hello binary exists
-assert ($"($check_dir)/usr/bin/hello" | path exists) "hello binary should be in usr/bin/"
-print "  usr/bin/hello present"
-
-# Verify interpreter was patched
-let patched_interp = (^readelf -l $"($check_dir)/usr/bin/hello" | lines | where { |l| $l | str contains "Requesting program interpreter:" } | first)
-assert (not ($patched_interp | str contains "/nix/store")) "interpreter should not contain /nix/store"
-assert ($patched_interp | str contains "/lib64/ld-linux") "interpreter should be FHS path"
-print $"  interpreter patched: ($patched_interp | str trim)"
-
-# Clean up
-^bash -c $"rm -rf '($check_dir)' '($deb_path)'"
-
-print ""
-print "=== All integration tests passed! ==="
+    cd $tmp
+    ^cp $single writable
+    ^chmod u+w writable
+    ^ln writable second-name
+    cli [analyze writable -o safe.json] | ignore
+    for args in [[analyze writable] [resolve safe.json ...$mirror]] {
+        for output in [writable second-name] {
+            let result = cli [...$args -o $output] --fails
+            assert ($result.stderr | str contains "overwrite")
+            ^cmp $single writable
+        }
+    }
+    mkdir wrapped-1/bin
+    ^cp $single wrapped-1/bin/hello
+    "#!/nix/store/abc12345678901234567890123456789-bash-5.2/bin/bash\n" | save wrapped-1/bin/wrapper
+    cli [analyze wrapped-1 -o wrapper.json] | ignore
+    for action in [[resolve wrapper.json] [package wrapped-1]] {
+        let fail = cli [...$action ...$mirror] --fails
+        assert ($fail.stderr | str contains "bin/wrapper")
+        assert equal $fail.stdout ""
+        let ok = cli [...$action ...$mirror "--ignore-nix-refs"]
+        assert ($ok.stderr | str contains "Warning:")
+        assert ($ok.stderr | str contains "bin/wrapper")
+        if $action.0 == resolve { assert equal ($ok.stdout | from json).resolution.target bookworm }
+    }
+    assert ((cli [analyze missing] --fails).stderr | str contains "Missing")
+    '{}' | save old.json
+    assert ((cli [resolve old.json ...$mirror] --fails).stderr | str contains "schema_version")
+}

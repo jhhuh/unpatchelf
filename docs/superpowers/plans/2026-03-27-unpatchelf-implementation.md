@@ -1,5 +1,7 @@
 # unpatchelf Implementation Plan
 
+> **Superseded.** See the [v0.1.0 implementation and release checklist](../../plans/v0.1.0.md). The steps below are historical.
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** Build a Nushell-based tool that converts Nix packages into Debian packages by reversing ELF patching and resolving runtime dependencies against Debian's Contents index.

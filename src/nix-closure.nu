@@ -1,92 +1,53 @@
-# Parse a Nix store path into {name, version}.
-# Convention: /nix/store/<32-char-hash>-<name>-<version>
-# Split on last hyphen-followed-by-digit boundary.
+use elf.nu *
+
+# The last hyphen preceding a digit is the default version boundary.
 export def parse-store-path [store_path: string] {
-    # Strip the /nix/store/<hash>- prefix
-    let basename = ($store_path | path basename)
-    # The hash is always 32 chars followed by a hyphen
-    let name_ver = ($basename | str substring 33..)
-
-    # Find the last hyphen followed by a digit
-    let chars = ($name_ver | split chars)
-    let len = ($chars | length)
-    mut split_idx = -1
-    mut i = 1
-    while $i < $len {
-        if ($chars | get ($i - 1)) == "-" and ($chars | get $i) =~ '^\d$' {
-            $split_idx = ($i - 1)
-        }
-        $i = $i + 1
-    }
-
-    if $split_idx == -1 {
-        # No version found
-        {name: $name_ver, version: "0"}
-    } else {
-        let name = ($name_ver | str substring 0..($split_idx - 1))
-        let version = ($name_ver | str substring ($split_idx + 1)..)
-        {name: $name, version: $version}
-    }
+    let base = $store_path | path basename | str replace -r '^[a-z0-9]{32}-' ''
+    let parsed = $base | parse -r '^(?<name>.+)-(?<version>[0-9].*)$'
+    if ($parsed | is-empty) { {name: $base, version: "0"} } else { $parsed | first }
 }
 
-# Run `nix-store -qR` and return list of store paths.
 export def get-closure [store_path: string] {
-    nix-store -qR $store_path | lines
+    let result = ^nix-store -qR $store_path | complete
+    if $result.exit_code != 0 { error make $"Cannot query closure for ($store_path) — ($result.stderr)" }
+    $result.stdout | lines | sort
 }
 
-# Find all ELF files (by magic bytes) under a store path.
-export def find-elf-files [store_path: string] {
-    let elf_magic = (0x[7f 45 4c 46])  # \x7fELF
-    glob $"($store_path)/**/*"
-    | where { |f|
-        try {
-            let info = (ls -l $f | first)
-            if $info.type != "file" { return false }
-            let header = (open $f --raw | bytes at 0..3)
-            $header == $elf_magic
-        } catch {
-            false
-        }
-    }
+# Include hidden files. Never descend into symlinks or read special files.
+export def regular-files [root: string] {
+    let files = ^find $root -type f -print0 | complete
+    if $files.exit_code != 0 { error make $"Cannot scan ($root) — ($files.stderr)" }
+    $files.stdout | split row (char nul) | where {|file| $file != "" } | sort
 }
 
-# Find non-ELF files containing /nix/store/ references.
-# Returns [{file: relative_path, refs: [store_paths]}]
-export def find-nix-store-refs [store_path: string] {
-    let elf_magic = (0x[7f 45 4c 46])
-    glob $"($store_path)/**/*"
-    | where { |f|
-        try {
-            let info = (ls -l $f | first)
-            $info.type == "file"
-        } catch {
-            false
+export def find-elf-files [root: string] {
+    regular-files $root | where {|file| is-elf $file }
+}
+
+export def provided-sonames [root: string] {
+    find-elf-files $root | each {|file|
+        let tags = read-elf $file "-d" | parse-elf-dynamic
+        if $tags.soname != null {
+            $tags.soname
+        } else if ($file | path basename) =~ '\.so(\.|$)' {
+            $file | path basename
         }
+    } | uniq | sort
+}
+
+# Search bytes, including files with NULs or non-UTF8 text. grep status 1
+# means no matches, while any higher status indicates a read error.
+export def file-store-refs [file: string] {
+    let matches = with-env {LC_ALL: C} {
+        ^grep -aEo '/nix/store/[a-zA-Z0-9+._?=-]*' -- $file | complete
     }
-    | where { |f|
-        try {
-            let header = (open $f --raw | bytes at 0..4)
-            $header != $elf_magic
-        } catch {
-            true  # if we can't read header, it's not ELF
-        }
+    if $matches.exit_code > 1 { error make $"Cannot inspect ($file) — ($matches.stderr)" }
+    $matches.stdout | lines | uniq
+}
+
+export def find-nix-store-refs [root: string] {
+    regular-files $root | where {|file| not (is-elf $file) } | each {|file|
+        let refs = file-store-refs $file
+        if ($refs | is-not-empty) { {file: ($file | path relative-to $root), refs: $refs} }
     }
-    | each { |f|
-        try {
-            let content = (open $f --raw | decode utf-8)
-            let refs = ($content
-                | parse --regex '/nix/store/[a-z0-9]{32}-[^\s\0"''\\)]+'
-                | get capture0
-                | uniq)
-            if ($refs | is-empty) {
-                null
-            } else {
-                let rel = ($f | str replace $"($store_path)/" "")
-                {file: $rel, refs: $refs}
-            }
-        } catch {
-            null
-        }
-    }
-    | where { |r| $r != null }
 }

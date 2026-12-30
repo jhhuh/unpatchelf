@@ -1,0 +1,40 @@
+#!/bin/busybox sh
+# The only inputs visible at boot are two virtio disks. No host filesystem
+# or network connection is passed into the guest.
+set -eu
+export PATH=/bin
+/bin/busybox mount -t proc proc /proc
+/bin/busybox --install -s /bin
+mount -t sysfs sysfs /sys
+mount -t devtmpfs devtmpfs /dev
+exec </dev/console >/dev/console 2>&1
+trap 'echo "DEBIAN-LAB early boot failed"; poweroff -f' EXIT
+
+while read -r driver; do
+    insmod "/modules/$driver"
+done < /modules/load
+for attempt in $(seq 1 100); do
+    if [ -b /dev/vda ] && [ -b /dev/vdb ]; then break; fi
+    if [ "$attempt" = 100 ]; then echo "Missing virtio disk"; exit 1; fi
+    sleep 0.05
+done
+mount -t squashfs -o ro /dev/vda /base
+mount -t tmpfs tmpfs /ram
+if [ -L /base/lab/current ]; then
+    # The runtime's /usr and /nix/store stay on the immutable boot disk.
+    mount -o move /base /root
+    for area in etc var root tmp nix/var; do
+        mkdir -p "/ram/$area/upper" "/ram/$area/work"
+        mount -t overlay overlay -o "lowerdir=/root/$area,upperdir=/ram/$area/upper,workdir=/ram/$area/work" "/root/$area"
+    done
+else
+    # Only the disposable task VM needs a writable system tree.
+    mkdir /ram/upper /ram/work
+    mount -t overlay overlay -o lowerdir=/base,upperdir=/ram/upper,workdir=/ram/work /root
+    mkdir -p /root/dev /root/proc /root/sys /root/run /root/persist
+fi
+mount -t ext4 -o nosuid,nodev /dev/vdb /root/persist
+for mountpoint in dev proc sys; do
+    mount -o move "/$mountpoint" "/root/$mountpoint"
+done
+exec switch_root /root /lab/start

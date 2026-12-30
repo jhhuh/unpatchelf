@@ -1,6 +1,9 @@
 Package: libc6
+Source: glibc
 Version: 2.36-9+deb12u9
 Architecture: amd64
+Description: GNU C Library
+ A continuation line with Version: 3.0
 
 Package: libgcc-s1
 Version: 12.2.0-14
@@ -8,4 +11,8 @@ Architecture: amd64
 
 Package: libssl3
 Version: 3.0.15-1~deb12u1
+Architecture: amd64
+
+Package: zzz
+Version: 1:2.0-1
 Architecture: amd64

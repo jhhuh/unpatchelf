@@ -4,18 +4,18 @@ const ARCH_TABLE = [
     [aarch64, "/lib/ld-linux-aarch64.so.1", "aarch64-linux-gnu", arm64, AArch64]
 ]
 
-export def interpreter-path [arch: string]: nothing -> string {
-    $ARCH_TABLE | where arch == $arch | get interpreter | first
+def architecture [name: string] {
+    let match = $ARCH_TABLE | where arch == $name
+    if ($match | is-empty) { error make $"Unsupported architecture '($name)'. Expected x86_64 or aarch64." }
+    $match | first
 }
 
-export def multiarch-tuple [arch: string]: nothing -> string {
-    $ARCH_TABLE | where arch == $arch | get multiarch | first
-}
+export def interpreter-path [arch: string] { (architecture $arch).interpreter }
+export def multiarch-tuple [arch: string] { (architecture $arch).multiarch }
+export def deb-arch [arch: string] { (architecture $arch).deb_arch }
 
-export def readelf-machine-to-arch [machine: string]: nothing -> string {
-    $ARCH_TABLE | where readelf_machine == $machine | get arch | first
-}
-
-export def deb-arch [arch: string]: nothing -> string {
-    $ARCH_TABLE | where arch == $arch | get deb_arch | first
+export def readelf-machine-to-arch [machine: string] {
+    let match = $ARCH_TABLE | where readelf_machine == $machine
+    if ($match | is-empty) { error make $"Unsupported ELF machine '($machine)'. Expected x86_64 or aarch64." }
+    $match | first | get arch
 }

@@ -24,27 +24,17 @@ assert equal $r4.version "0"
 
 print "  parse-store-path: all tests passed"
 
-# Test get-closure on a real Nix package
-print "Testing get-closure..."
+use support.nu *
+let closure = get-closure $env.HELLO
+assert ($env.HELLO in $closure)
+assert (($closure | length) > 1)
+assert equal (find-elf-files $env.HELLO) [($env.HELLO | path join bin hello)]
 
-let bin_path = (which coreutils | get path | first)
-# Walk up to find the store path (e.g. /nix/store/<hash>-coreutils-9.x)
-let store_path = ($bin_path | parse --regex '(/nix/store/[^/]+)' | get capture0 | first)
-let closure = (get-closure $store_path)
-assert (($closure | length) > 0) "closure should not be empty"
-# The store path itself should be in its own closure
-assert ($closure | any { |p| $p == $store_path }) "store path should be in its own closure"
-
-print $"  get-closure: passed \(($closure | length) paths in closure\)"
-
-# Test find-elf-files on a real store path
-print "Testing find-elf-files..."
-
-let elf_files = (find-elf-files $store_path)
-assert (($elf_files | length) > 0) "should find at least one ELF file"
-# coreutils binary should be among the ELF files
-assert ($elf_files | any { |f| ($f | str ends-with "/coreutils") }) "coreutils binary should be an ELF file"
-
-print $"  find-elf-files: passed \(($elf_files | length) ELF files found\)"
-
-print "All tests passed!"
+with-workspace {|tmp|
+    let ref = "/nix/store/abc12345678901234567890123456789-bash-5.2"
+    $"#!($ref)/bin/bash\nexec ($ref)/bin/bash" | save ($tmp | path join wrapper)
+    0x[00 ff] | bytes add --end ($ref | into binary) | save ($tmp | path join data)
+    "" | save ($tmp | path join empty)
+    ^cp ($env.HELLO | path join bin hello) ($tmp | path join hello)
+    assert equal (find-nix-store-refs $tmp) [{file: data, refs: [$ref]} {file: wrapper, refs: [$ref]}]
+}

@@ -1,130 +1,100 @@
 #!/usr/bin/env nu
-# unpatchelf — retargetable Nix package converter
-
-use analyze.nu *
-use resolve.nu *
+use analyze.nu analyze-input
+use resolve.nu resolve-target
 use build.nu *
-use contents.nu *
-use arch.nu *
+use manifest.nu read-manifest
 
-def main [] {
-    print "unpatchelf — convert Nix packages for other platforms"
-    print ""
-    print "Commands:"
-    print "  unpatchelf analyze <path>               Analyze an ELF binary or Nix store path"
-    print "  unpatchelf resolve <manifest> --target   Resolve deps against target release"
-    print "  unpatchelf build <manifest>              Build .deb from resolved manifest"
-    print "  unpatchelf package <path> --target       All-in-one: analyze + resolve + build"
+const MIRROR = "https://deb.debian.org/debian"
+const DESCRIPTION = "Package converted from Nix by unpatchelf"
+
+# Convert Nix executables and runtime libraries to Debian packages.
+#
+# Commands
+#   analyze <input>                  Inspect a file or output directory
+#   resolve <manifest> -t bookworm   Resolve Debian dependencies
+#   build <resolved> -o file.deb     Assemble a Debian package
+#   package <input> -t bookworm      Run all three stages
+#
+# Use unpatchelf <command> --help for flags or unpatchelf --version for the release.
+def main [--version] {
+    if $version { print "unpatchelf 0.1.0" } else {
+        help main | split row "Usage:" | first | str trim
+    }
 }
 
+def emit-manifest [manifest: record, output: any] {
+    let json = $manifest | to json --indent 2
+    if $output == null { print $json; return }
+    for source in $manifest.binaries.source { protect-input $output $source "source file" }
+    $json | save --force $output
+}
+
+def require-target [target: any] {
+    if ($target | is-empty) { error make "Supply --target bookworm or another Debian suite" }
+}
+
+# Inspect one ELF or a Nix output directory and emit a version 1 manifest.
 def "main analyze" [
-    path: string,          # ELF file or Nix store path
-    --name: string,        # override package name
-    --version: string,     # override package version
-    --output (-o): string, # output manifest path (default: stdout)
+    path: string,           # ELF file or output directory
+    --name: string,         # Override directory package name
+    --version: string,      # Override directory package version
+    --output (-o): string,  # Write JSON to this file instead of stdout
 ] {
-    let is_store_path = ($path | str starts-with "/nix/store/")
-    let manifest = if $is_store_path {
-        analyze-derivation $path --name $name --version $version
-    } else {
-        analyze-binary $path
-    }
-
-    let json = ($manifest | to json --indent 2)
-    if ($output | is-not-empty) {
-        $json | save --force $output
-        print $"Manifest written to ($output)"
-    } else {
-        print $json
-    }
+    let manifest = analyze-input $path --name $name --version $version
+    emit-manifest $manifest $output
 }
 
+# Resolve an analyzed manifest against Debian main and emit JSON.
 def "main resolve" [
-    manifest_path: string,   # path to manifest JSON
-    --target (-t): string,   # Debian/Ubuntu release (e.g., bookworm)
-    --mirror: string = "http://deb.debian.org/debian",
-    --refresh,               # force re-download of index files
-    --ignore-nix-refs,       # downgrade nix store ref errors to warnings
-    --output (-o): string,   # output path (default: stdout)
+    manifest_path: string,        # Analyzed JSON manifest
+    --target (-t): string,        # Debian suite (required, e.g. bookworm)
+    --mirror: string = $MIRROR,   # Debian archive base URL
+    --refresh,                    # Refresh both compressed indexes
+    --ignore-nix-refs,            # Warn about non-ELF store references and continue
+    --library,                    # Select a single public runtime shared library
+    --provider: string,           # Use one local library .deb for a required SONAME
+    --output (-o): string,        # Write JSON to this file instead of stdout
 ] {
-    if ($target | is-empty) {
-        error make { msg: "--target is required (e.g., --target bookworm)" }
-    }
-
-    let manifest = (open $manifest_path)
-    let da = (deb-arch $manifest.arch)
-
-    # Fetch/cache indexes
-    let indexes = (fetch-indexes $target $da --mirror $mirror --refresh=$refresh)
-
-    let contents = (open $indexes.contents_file | gunzip-if-needed | parse-contents)
-    let packages = (open $indexes.packages_file | gunzip-if-needed | parse-packages)
-
-    let resolved = (resolve-manifest $manifest $contents $packages $target --ignore-nix-refs=$ignore_nix_refs)
-
-    let json = ($resolved | to json --indent 2)
-    if ($output | is-not-empty) {
-        $json | save --force $output
-        print $"Resolved manifest written to ($output)"
-    } else {
-        print $json
-    }
+    require-target $target
+    protect-input $output $provider "provider package"
+    let manifest = read-manifest $manifest_path
+    let resolved = resolve-target $manifest $target $mirror --refresh=$refresh --ignore-nix-refs=$ignore_nix_refs --library=$library --provider $provider
+    emit-manifest $resolved $output
 }
 
+# Build a .deb from a resolved manifest and the original source files.
 def "main build" [
-    manifest_path: string,    # path to resolved manifest JSON
-    --name: string,
-    --version: string,
-    --output (-o): string,
-    --description: string = "Package converted from Nix by unpatchelf",
+    manifest_path: string,                 # Resolved JSON manifest
+    --name: string,                        # Debian package name (required for one file)
+    --version: string,                     # Debian version (required for one file)
+    --output (-o): string,                 # Destination .deb
+    --description: string = $DESCRIPTION,  # One-line package description
+    --previous: string,                    # Older library .deb for symbol checks
 ] {
-    let resolved = (open $manifest_path)
-    let out = (build-deb $resolved --name $name --version $version --output $output --description $description)
-    print $"Built: ($out)"
+    let manifest = read-manifest $manifest_path
+    let out = build-deb $manifest --name $name --version $version --output $output --description $description --previous $previous --preserve [$manifest_path]
+    print --stderr $"Built ($out)"
 }
 
+# Analyze, resolve and build a .deb in one command.
 def "main package" [
-    path: string,           # Nix store path or ELF binary
-    --target (-t): string,  # target release (e.g., bookworm)
-    --name: string,
-    --version: string,
-    --output (-o): string,
-    --mirror: string = "http://deb.debian.org/debian",
-    --refresh,
-    --ignore-nix-refs,
-    --description: string = "Package converted from Nix by unpatchelf",
+    path: string,                          # ELF file or output directory
+    --target (-t): string,                 # Debian suite (required, e.g. bookworm)
+    --name: string,                        # Debian package name (required for one file)
+    --version: string,                     # Debian version (required for one file)
+    --output (-o): string,                 # Destination .deb
+    --mirror: string = $MIRROR,            # Debian archive base URL
+    --refresh,                             # Refresh both compressed indexes
+    --ignore-nix-refs,                     # Warn about non-ELF store references and continue
+    --description: string = $DESCRIPTION,  # One-line package description
+    --library,                             # Build a runtime library .deb
+    --provider: string,                    # Local library .deb for a required SONAME
+    --previous: string,                    # Older library .deb for symbol checks
 ] {
-    if ($target | is-empty) {
-        error make { msg: "--target is required (e.g., --target bookworm)" }
-    }
-
-    print "Phase 1: Analyzing..."
-    let is_store_path = ($path | str starts-with "/nix/store/")
-    let manifest = if $is_store_path {
-        analyze-derivation $path --name $name --version $version
-    } else {
-        analyze-binary $path
-    }
-
-    print "Phase 2: Resolving..."
-    let da = (deb-arch $manifest.arch)
-    let indexes = (fetch-indexes $target $da --mirror $mirror --refresh=$refresh)
-    let contents = (open $indexes.contents_file | gunzip-if-needed | parse-contents)
-    let packages = (open $indexes.packages_file | gunzip-if-needed | parse-packages)
-    let resolved = (resolve-manifest $manifest $contents $packages $target --ignore-nix-refs=$ignore_nix_refs)
-
-    print "Phase 3: Building..."
-    let out = (build-deb $resolved --name $name --version $version --output $output --description $description)
-    print $"Done! Built: ($out)"
-}
-
-# Helper to handle both plain text and gzipped files
-def gunzip-if-needed []: any -> string {
-    let input = $in
-    if ($input | describe) == "string" {
-        $input
-    } else {
-        # Binary data — try to decompress
-        $input | decode utf-8
-    }
+    require-target $target
+    let manifest = analyze-input $path --name $name --version $version
+    check-metadata $manifest $name $version
+    let resolved = resolve-target $manifest $target $mirror --refresh=$refresh --ignore-nix-refs=$ignore_nix_refs --library=$library --provider $provider
+    let out = build-deb $resolved --name $name --version $version --output $output --description $description --previous $previous --preserve ([$provider] | compact)
+    print --stderr $"Built ($out)"
 }

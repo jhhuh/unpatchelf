@@ -1,84 +1,51 @@
 use std assert
+use support.nu *
+use ../src/analyze.nu *
 use ../src/resolve.nu *
-use ../src/contents.nu [parse-contents, parse-packages]
+use ../src/contents.nu *
+use ../src/build.nu generate-control
 
-def load-fixtures [] {
-    let contents = (open tests/fixtures/contents_sample.txt | parse-contents)
-    let packages = (open tests/fixtures/packages_sample.txt | parse-packages)
-    {contents: $contents, packages: $packages}
+assert (version-gt "2.10" "2.9")
+assert (version-gt "2.36.1" "2.36")
+assert (version-gt "3.0" "2.99")
+assert (not (version-gt "2.35" "2.36"))
+assert (not (version-gt "2.36" "2.36.0"))
+
+let contents = open tests/fixtures/contents_sample.txt | parse-contents
+let packages = open tests/fixtures/packages_sample.txt | parse-packages
+let file = (analyze-input ($env.HELLO | path join bin hello)).binaries.0
+let manifest = {
+    schema_version: 1
+    arch: x86_64
+    package: {store_path: /example, name: example, version: "1"}
+    nix_store_refs: []
+    closure: [{store_path: /example/libc, provides: [libc.so.6 libssl.so.3]}]
+    binaries: [
+        ($file | merge {path: bin/abc, source: /example/bin/abc, needed: [libc.so.6], glibc_version_needed: "2.9"})
+        ($file | merge {path: bin/def, source: /example/bin/def, needed: [libgcc_s.so.1], glibc_version_needed: "2.35"})
+    ]
 }
+let result = (resolve-manifest $manifest $contents $packages bookworm).resolution
+assert equal $result.target bookworm
+assert equal $result.target_glibc_version "2.36"
+assert equal $result.interpreter "/lib64/ld-linux-x86-64.so.2"
+assert equal $result.rpath ["/usr/lib/x86_64-linux-gnu", "/usr/lib"]
+assert equal $result.depends ["libc6 (>= 2.35)" "libgcc-s1"]
+assert equal $result.closure_mapping [{nix: /example/libc, deb: libc6}]
+assert ((generate-control example "1" amd64 $result.depends description) | str contains "Depends: libc6 (>= 2.35), libgcc-s1")
 
-def make-manifest [overrides: record = {}] {
-    {
-        arch: "x86_64",
-        binaries: [
-            {
-                path: "/usr/bin/myapp",
-                needed: ["libc.so.6", "libgcc_s.so.1"],
-                glibc_version_needed: "2.35",
-            }
-        ],
-    } | merge $overrides
+let incompatible = $manifest | update binaries.1.glibc_version_needed '2.36.1'
+expect-error { resolve-manifest $incompatible $contents $packages bookworm } "bin/def needs glibc 2.36.1"
+let unresolved = $manifest | update binaries.1.needed [libmissing.so.5]
+expect-error { resolve-manifest $unresolved $contents $packages bookworm } "libmissing.so.5"
+let refs = $manifest | update nix_store_refs [{file: bin/wrapper, refs: ['/nix/store/example']}]
+expect-error { resolve-manifest $refs $contents $packages bookworm } "bin/wrapper"
+assert equal (resolve-manifest $refs $contents $packages bookworm --ignore-nix-refs).resolution $result
+
+with-workspace {|tmp|
+    let arm_manifest = $manifest | update arch aarch64 | update binaries.0.needed [libc.so.6 ld-linux-aarch64.so.1]
+    let arm = resolve-target $arm_manifest bookworm $env.TEST_MIRROR
+    assert equal $arm.resolution.interpreter "/lib/ld-linux-aarch64.so.1"
+    assert equal $arm.resolution.rpath ["/usr/lib/aarch64-linux-gnu" "/usr/lib"]
+    assert equal $arm.resolution.depends $result.depends
 }
-
-# Test: basic resolve
-def test_basic_resolve [] {
-    let fix = (load-fixtures)
-    let manifest = (make-manifest)
-    let result = (resolve-manifest $manifest $fix.contents $fix.packages "bookworm")
-
-    assert equal $result.resolution.target "bookworm"
-    assert equal $result.resolution.target_glibc_version "2.36"
-    assert equal $result.resolution.interpreter "/lib64/ld-linux-x86-64.so.2"
-    assert equal $result.resolution.rpath ["/usr/lib/x86_64-linux-gnu", "/usr/lib"]
-    assert ("libc6 (>= 2.35)" in $result.resolution.depends)
-    assert ("libgcc-s1" in $result.resolution.depends)
-    print "PASS: test_basic_resolve"
-}
-
-# Test: glibc version too high
-def test_glibc_version_fail [] {
-    let fix = (load-fixtures)
-    let manifest = (make-manifest {binaries: [
-        {path: "/usr/bin/myapp", needed: ["libc.so.6"], glibc_version_needed: "2.99"}
-    ]})
-    let failed = (try { resolve-manifest $manifest $fix.contents $fix.packages "bookworm"; false } catch { true })
-    assert $failed "expected glibc version check to fail"
-    print "PASS: test_glibc_version_fail"
-}
-
-# Test: nix store refs should fail
-def test_nix_store_refs_fail [] {
-    let fix = (load-fixtures)
-    let manifest = (make-manifest {nix_store_refs: [{file: "bin/wrapper.sh", refs: ["/nix/store/abc-bash"]}]})
-    let failed = (try { resolve-manifest $manifest $fix.contents $fix.packages "bookworm"; false } catch { true })
-    assert $failed "expected nix store refs check to fail"
-    print "PASS: test_nix_store_refs_fail"
-}
-
-# Test: nix store refs pass with --ignore-nix-refs
-def test_nix_store_refs_ignored [] {
-    let fix = (load-fixtures)
-    let manifest = (make-manifest {nix_store_refs: [{file: "bin/wrapper.sh", refs: ["/nix/store/abc-bash"]}]})
-    let result = (resolve-manifest $manifest $fix.contents $fix.packages "bookworm" --ignore-nix-refs)
-    assert equal $result.resolution.target "bookworm"
-    print "PASS: test_nix_store_refs_ignored"
-}
-
-# Test: version-gt helper
-def test_version_gt [] {
-    assert (version-gt "2.36" "2.35")
-    assert (not (version-gt "2.35" "2.36"))
-    assert (not (version-gt "2.36" "2.36"))
-    assert (version-gt "2.36.1" "2.36")
-    assert (version-gt "3.0" "2.99")
-    print "PASS: test_version_gt"
-}
-
-# Run all tests
-test_version_gt
-test_basic_resolve
-test_glibc_version_fail
-test_nix_store_refs_fail
-test_nix_store_refs_ignored
-print "All resolve tests passed."
